@@ -1,46 +1,49 @@
-// background.js — Timesheet Tracker
-// Silent background worker. No UI. Just listens for sync requests from
-// the dashboard and pulls chrome.history for the requested date range.
+// background.js — Speedy-Sheets
+// Silent service worker. No UI. Listens for `syncHistory` messages from the
+// dashboard and pushes chrome.history entries to the server in chunks.
 
-// API URL is read from storage so it follows whichever server the user is
-// logged into (set by content_script.js when a tab loads the dashboard).
-// Falls back to localhost for local development.
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
 const FALLBACK_API = 'https://app.saasguidesolutions.com/api';
 
-async function getApiUrl() {
+function getStorageValues(keys) {
   return new Promise(resolve => {
-    chrome.storage.local.get(['serverUrl'], (r) => {
-      resolve((r.serverUrl || FALLBACK_API).replace(/\/$/, ''));
-    });
+    chrome.storage.local.get(keys, resolve);
   });
 }
 
 // ── Message handler ───────────────────────────────────────────────────────────
+
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-  if (request.action === 'syncHistory') {
-    const { startMs, endMs, apiToken } = request;
+  if (request.action !== 'syncHistory') return false;
 
-    if (!apiToken) {
-      sendResponse({ success: false, error: 'Not logged in — open dashboard and log in first' });
-      return true;
-    }
+  const { startMs, endMs } = request;
 
-    pullAndSyncHistory(startMs, endMs, apiToken)
-      .then(result => sendResponse({ success: true, ...result }))
-      .catch(err   => sendResponse({ success: false, error: err.message }));
+  // Pull auth token directly from storage — content_script.js keeps it fresh.
+  getStorageValues(['apiToken', 'serverUrl'])
+    .then(({ apiToken, serverUrl }) => {
+      if (!apiToken) {
+        sendResponse({ success: false, error: 'Not logged in — open the dashboard and log in first.' });
+        return;
+      }
 
-    return true; // keep message channel open for async response
-  }
+      const apiBase = (serverUrl || FALLBACK_API).replace(/\/$/, '');
+
+      return pullAndSyncHistory(startMs, endMs, apiToken, apiBase)
+        .then(result => sendResponse({ success: true, ...result }))
+        .catch(err   => sendResponse({ success: false, error: err.message }));
+    })
+    .catch(err => sendResponse({ success: false, error: err.message }));
+
+  return true; // keep the message channel open for the async response
 });
 
-// ── Core: pull history and POST to server ─────────────────────────────────────
+// ── Core: fetch history and POST to server ────────────────────────────────────
 
-async function pullAndSyncHistory(startMs, endMs, apiToken) {
-  const API_URL = await getApiUrl();
-
-  // Pull raw visits from Chrome history API
+async function pullAndSyncHistory(startMs, endMs, apiToken, apiBase) {
+  // Pull up to 5 000 history items from Chrome for the requested time window
   const results = await chrome.history.search({
-    text:       '',       // empty = all URLs
+    text:       '',       // empty string = all URLs
     startTime:  startMs,
     endTime:    endMs,
     maxResults: 5000
@@ -48,19 +51,19 @@ async function pullAndSyncHistory(startMs, endMs, apiToken) {
 
   if (!results.length) return { imported: 0, unmatched: 0, total: 0 };
 
-  // Send to server in chunks — server does session grouping and client matching
-  const CHUNK = 500;
+  // POST in 500-item chunks to stay within typical server body-size limits
+  const CHUNK_SIZE = 500;
   let imported = 0, unmatched = 0, total = 0;
 
-  for (let i = 0; i < results.length; i += CHUNK) {
-    const chunk = results.slice(i, i + CHUNK).map(item => ({
+  for (let i = 0; i < results.length; i += CHUNK_SIZE) {
+    const chunk = results.slice(i, i + CHUNK_SIZE).map(item => ({
       id:            item.id,
       url:           item.url,
       title:         item.title || '',
       lastVisitTime: item.lastVisitTime
     }));
 
-    const res = await fetch(API_URL + '/browser-history/sync', {
+    const res = await fetch(`${apiBase}/browser-history/sync`, {
       method:  'POST',
       headers: {
         'Content-Type':  'application/json',
@@ -71,7 +74,7 @@ async function pullAndSyncHistory(startMs, endMs, apiToken) {
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || 'Server error ' + res.status);
+      throw new Error(err.error || `Server error ${res.status}`);
     }
 
     const data = await res.json();

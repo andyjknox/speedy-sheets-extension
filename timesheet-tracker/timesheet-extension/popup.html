@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Speedy-Sheets</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      width: 260px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 16px;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .logo {
+      width: 32px;
+      height: 32px;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .app-name {
+      font-size: 15px;
+      font-weight: 600;
+      color: #f1f5f9;
+    }
+
+    .status-card {
+      background: #1e293b;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .status-label {
+      color: #94a3b8;
+    }
+
+    #tokenStatus {
+      font-weight: 600;
+      color: #4ade80;     /* green = active */
+    }
+
+    #tokenStatus.missing {
+      color: #f87171;     /* red = not logged in */
+    }
+
+    button {
+      width: 100%;
+      padding: 9px 0;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    button:hover { opacity: 0.85; }
+
+    #openBtn {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: #fff;
+      margin-bottom: 8px;
+    }
+
+    .version {
+      text-align: center;
+      font-size: 11px;
+      color: #475569;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="logo">S</div>
+    <span class="app-name">Speedy-Sheets</span>
+  </div>
+
+  <div class="status-card">
+    <span class="status-label">Auth Status</span>
+    <span id="tokenStatus">Checking…</span>
+  </div>
+
+  <button id="openBtn">Open Dashboard</button>
+
+  <p class="version">v1.0.0</p>
+
+  <script src="popup_script.js"></script>
+</body>
+</html>
